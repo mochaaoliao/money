@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>耳机补偿指数 (HEI) 计算器</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f5f5f7; color: #1d1d1f;
+            display: flex; justify-content: center; padding: 40px 20px;
+        }
+        .container {
+            max-width: 640px; width: 100%;
+            background: #fff; border-radius: 20px;
+            padding: 32px; box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+        }
+        h1 { font-size: 24px; margin-bottom: 4px; }
+        .subtitle { color: #86868b; font-size: 14px; margin-bottom: 28px; }
+        .question { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid #f0f0f2; }
+        .question:last-of-type { border-bottom: none; }
+        .question label { display: block; font-weight: 600; margin-bottom: 10px; font-size: 15px; }
+        .hint { font-size: 13px; color: #86868b; font-weight: 400; margin-left: 4px; }
+        .sub-q { margin-bottom: 12px; }
+        .sub-q > span { display: block; font-size: 14px; color: #424245; margin-bottom: 6px; }
+        select, input[type="number"] {
+            width: 100%; padding: 11px 14px; border: 1.5px solid #d2d2d7;
+            border-radius: 10px; font-size: 15px; background: #fff;
+            appearance: none; -webkit-appearance: none;
+        }
+        select:focus, input[type="number"]:focus { outline: none; border-color: #0071e3; }
+        .slider-group { display: flex; align-items: center; gap: 12px; }
+        .slider-group input[type="range"] { flex: 1; accent-color: #0071e3; }
+        .slider-value { font-weight: 600; min-width: 36px; text-align: right; }
+        .btn-calc {
+            width: 100%; padding: 16px; background: #0071e3; color: #fff;
+            border: none; border-radius: 12px; font-size: 17px; font-weight: 600;
+            cursor: pointer; margin-top: 8px;
+        }
+        .btn-calc:hover { background: #0077ed; }
+        .result-card {
+            margin-top: 28px; padding: 24px; background: #f5f5f7;
+            border-radius: 16px; display: none;
+        }
+        .result-card.show { display: block; }
+        .score { font-size: 48px; font-weight: 700; color: #0071e3; line-height: 1; }
+        .score-label { font-size: 14px; color: #86868b; margin-bottom: 16px; }
+        .level { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+        .desc { font-size: 15px; color: #424245; line-height: 1.5; }
+        .debug { margin-top: 16px; padding-top: 16px; border-top: 1px solid #d2d2d7; font-size: 12px; color: #86868b; display: none; }
+        .debug.show { display: block; }
+        .debug span { font-family: monospace; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🎧 耳机补偿指数 (HEI)</h1>
+    <p class="subtitle">衡量你的听觉生活，在多大程度上被环境“逼”进了耳机里。</p>
+
+    <!-- 问题1：通勤 -->
+    <div class="question">
+        <label>1. 通勤场景</label>
+        <div class="sub-q">
+            <span>你日均通勤总时长（往返合计）？</span>
+            <input type="number" id="commuteHours" min="0" max="8" step="0.5" value="1" placeholder="小时">
+        </div>
+        <div class="sub-q">
+            <span>通勤时，你戴耳机听音（音乐/播客/有声书等）的比例？</span>
+            <select id="commuteRatio">
+                <option value="0">几乎不戴 (0%)</option>
+                <option value="0.25">偶尔 (25%)</option>
+                <option value="0.5">约一半 (50%)</option>
+                <option value="0.75">大部分 (75%)</option>
+                <option value="1">几乎全程 (100%)</option>
+            </select>
+        </div>
+        <div class="sub-q">
+            <!-- 这里修改了 -->
+            <span>通勤这件事本身让你觉得痛苦 / 想用音乐来调节？</span>
+            <div class="slider-group">
+                <input type="range" id="commutePain" min="0" max="100" value="60">
+                <span class="slider-value" id="commutePainValue">60</span>
+            </div>
+        </div>
+        <p class="hint" style="margin-top:6px;">通勤环境的公放约束度默认为 0.8（地铁/公交等通常不便公放）。</p>
+    </div>
+
+    <!-- 问题2：工作/学习场所 -->
+    <div class="question">
+        <label>2. 工作 / 学习场所</label>
+        <div class="sub-q">
+            <span>你主要的工作/学习场所类型？</span>
+            <select id="workType">
+                <option value="0.9">图书馆 / 自习室</option>
+                <option value="0.7">开放办公室 / 工位</option>
+                <option value="0.6">教室 / 实验室</option>
+                <option value="0.1">独立办公室 / 私人空间</option>
+            </select>
+        </div>
+        <div class="sub-q">
+            <span>你日均在此场所待多久？</span>
+            <input type="number" id="workHours" min="0" max="12" step="0.5" value="6" placeholder="小时">
+        </div>
+        <div class="sub-q">
+            <span>在此场所，你戴耳机听音的比例？</span>
+            <select id="workRatio">
+                <option value="0">几乎不戴 (0%)</option>
+                <option value="0.25">偶尔 (25%)</option>
+                <option value="0.5">约一半 (50%)</option>
+                <option value="0.75">大部分 (75%)</option>
+                <option value="1">几乎全程 (100%)</option>
+            </select>
+        </div>
+        <div class="sub-q">
+            <!-- 这里修改了 -->
+            <span>这个场所本身让你觉得痛苦 / 想用音乐来调节？</span>
+            <div class="slider-group">
+                <input type="range" id="workPain" min="0" max="100" value="50">
+                <span class="slider-value" id="workPainValue">50</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 问题3：生活居住场所 -->
+    <div class="question">
+        <label>3. 生活 / 居住场所</label>
+        <div class="sub-q">
+            <span>你主要的居住场所类型？</span>
+            <select id="liveType">
+                <option value="0.8">多人宿舍</option>
+                <option value="0.7">与家人/伴侣同住</option>
+                <option value="0.5">合租（有独立房间）</option>
+                <option value="0.1">独居 / 自己家（可自由公放）</option>
+            </select>
+        </div>
+        <div class="sub-q">
+            <span>你日均在居住场所醒着待多久？（不含睡觉）</span>
+            <input type="number" id="liveHours" min="0" max="12" step="0.5" value="4" placeholder="小时">
+        </div>
+        <div class="sub-q">
+            <span>在居住场所，你戴耳机听音的比例？</span>
+            <select id="liveRatio">
+                <option value="0">几乎不戴 (0%)</option>
+                <option value="0.25">偶尔 (25%)</option>
+                <option value="0.5">约一半 (50%)</option>
+                <option value="0.75">大部分 (75%)</option>
+                <option value="1">几乎全程 (100%)</option>
+            </select>
+        </div>
+        <div class="sub-q">
+            <!-- 这里修改了 -->
+            <span>你的居住环境让你觉得痛苦 / 想用音乐来调节？</span>
+            <div class="slider-group">
+                <input type="range" id="livePain" min="0" max="100" value="30">
+                <span class="slider-value" id="livePainValue">30</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 问题4：主动欣赏 -->
+    <div class="question">
+        <label>4. 主动欣赏音乐 / 播客 <span class="hint">享受性动机</span></label>
+        <div class="sub-q">
+            <span>你日均主动沉浸听音乐/播客多久？（不含通勤、工作和生活中的背景音）</span>
+            <input type="number" id="leisureHours" min="0" max="8" step="0.5" value="0.5" placeholder="小时">
+        </div>
+    </div>
+
+    <!-- 问题5：补偿性动机 -->
+    <div class="question">
+        <label>5. 你戴耳机多大程度是为了“隔绝噪音 / 避免打扰别人 / 不想社交”？</label>
+        <div class="slider-group">
+            <input type="range" id="motiveM" min="0" max="100" value="60">
+            <span class="slider-value" id="mValue">60</span>
+        </div>
+    </div>
+
+    <!-- 问题6：享受性动机 -->
+    <div class="question">
+        <label>6. 你戴耳机多大程度是因为“就是喜欢音乐 / 播客 / 沉浸感”？</label>
+        <div class="slider-group">
+            <input type="range" id="motiveS" min="0" max="100" value="40">
+            <span class="slider-value" id="sValue">40</span>
+        </div>
+    </div>
+
+    <button class="btn-calc" onclick="calculate()">计算我的 HEI</button>
+
+    <div class="result-card" id="resultCard">
+        <div class="score" id="score">--</div>
+        <div class="score-label">耳机补偿指数 (0–100)</div>
+        <div class="level" id="level"></div>
+        <div class="desc" id="desc"></div>
+        <div class="debug" id="debug"></div>
+    </div>
+</div>
+
+<script>
+    // 滑块数值实时显示
+    const sliders = [
+        ['commutePain', 'commutePainValue'],
+        ['workPain', 'workPainValue'],
+        ['livePain', 'livePainValue'],
+        ['motiveM', 'mValue'],
+        ['motiveS', 'sValue']
+    ];
+    sliders.forEach(([id, displayId]) => {
+        const el = document.getElementById(id);
+        const display = document.getElementById(displayId);
+        el.addEventListener('input', () => { display.textContent = el.value; });
+    });
+
+    function calculate() {
+        // 通勤
+        const commuteHours = parseFloat(document.getElementById('commuteHours').value) || 0;
+        const commuteRatio = parseFloat(document.getElementById('commuteRatio').value);
+        const cCommute = 0.8;
+        const nCommute = parseFloat(document.getElementById('commutePain').value) / 100;
+        const fCommute = 0.8 * cCommute + 0.2 * nCommute;
+        const tCommute = commuteHours * commuteRatio;
+
+        // 工作/学习
+        const workHours = parseFloat(document.getElementById('workHours').value) || 0;
+        const workRatio = parseFloat(document.getElementById('workRatio').value);
+        const cWork = parseFloat(document.getElementById('workType').value);
+        const nWork = parseFloat(document.getElementById('workPain').value) / 100;
+        const fWork = 0.8 * cWork + 0.2 * nWork;
+        const tWork = workHours * workRatio;
+
+        // 生活/居住
+        const liveHours = parseFloat(document.getElementById('liveHours').value) || 0;
+        const liveRatio = parseFloat(document.getElementById('liveRatio').value);
+        const cLive = parseFloat(document.getElementById('liveType').value);
+        const nLive = parseFloat(document.getElementById('livePain').value) / 100;
+        const fLive = 0.8 * cLive + 0.2 * nLive;
+        const tLive = liveHours * liveRatio;
+
+        // 主动欣赏
+        const leisureHours = parseFloat(document.getElementById('leisureHours').value) || 0;
+        const fLeisure = 0.1;
+        const tLeisure = leisureHours;
+
+        const totalListening = tCommute + tWork + tLive + tLeisure;
+
+        if (totalListening === 0) {
+            alert('你在所有场景中戴耳机听音的时长都是 0。如果你确实几乎不用耳机，HEI 可以直接视为接近 0（耳机自由型）。');
+            return;
+        }
+
+        // P：按实际听音时长加权的综合场景分
+        const P = (tCommute * fCommute + tWork * fWork + tLive * fLive + tLeisure * fLeisure) / totalListening;
+
+        // T：日均耳机听音总时长标准化（8小时打满）
+        const T = Math.min(totalListening / 8, 1);
+
+        // D：环境不可公放程度
+        const D = Math.max(cWork, cLive);
+
+        const M = parseFloat(document.getElementById('motiveM').value) / 100;
+        const S = parseFloat(document.getElementById('motiveS').value) / 100;
+
+        // 核心打分逻辑
+        const coreScore = (0.45 * P + 0.35 * M + 0.20 * D);
+        
+        // 时间放大器惩罚
+        const timeAmplifier = 0.3 + 0.7 * T; 
+
+        // 享受性动机的抵扣
+        let raw = coreScore * timeAmplifier - 0.20 * S;
+        raw = Math.max(0, Math.min(1, raw));
+        const hei = Math.round(raw * 100);
+
+        document.getElementById('score').textContent = hei;
+
+        let level, desc;
+        if (hei <= 25) {
+            level = '耳机自由型';
+            desc = '你的听觉生活主要受自主选择驱动，环境约束很小。你可能不怎么戴耳机，或者即使戴，也是纯粹为了享受。幸福感的环境基础相当扎实。';
+        } else if (hei <= 45) {
+            level = '轻度补偿型';
+            desc = '有一些不可公放的场景，但耳机在你生活中的介入程度不深，或者选择权基本还在你手里。耳机更像是伙伴，而非避难所。';
+        } else if (hei <= 65) {
+            level = '中度耳机化';
+            desc = '你的听觉生活已经明显受到环境的挤压。耳机在日常中承担了较多的隔离与补偿功能，逐渐从“选择”滑向“必需”。';
+        } else if (hei <= 80) {
+            level = '高度补偿型';
+            desc = '耳机成了你重要的环境隔离工具。你的日常被大量不可公放或令人疲惫的场景占据，听觉生活被外部结构高度约束，值得留意。';
+        } else {
+            level = '重度被迫耳机化';
+            desc = '声音私密化非常严重。你不仅高频使用耳机，而且环境压力极大，几乎失去了在物理空间中自由外放的选择。';
+        }
+
+        document.getElementById('level').textContent = level;
+        document.getElementById('desc').textContent = desc;
+
+        const debugEl = document.getElementById('debug');
+        debugEl.classList.add('show');
+        debugEl.innerHTML = `
+            通勤：约束 ${cCommute} × 痛苦 ${nCommute.toFixed(2)} → 场景分 ${fCommute.toFixed(2)}，听音 ${tCommute.toFixed(1)}h<br>
+            工作：约束 ${cWork} × 痛苦 ${nWork.toFixed(2)} → 场景分 ${fWork.toFixed(2)}，听音 ${tWork.toFixed(1)}h<br>
+            居住：约束 ${cLive} × 痛苦 ${nLive.toFixed(2)} → 场景分 ${fLive.toFixed(2)}，听音 ${tLive.toFixed(1)}h<br>
+            欣赏：场景分 ${fLeisure}，听音 ${tLeisure.toFixed(1)}h<br>
+            P=${P.toFixed(3)} · T=${T.toFixed(3)} · D=${D} · M=${M.toFixed(2)} · S=${S.toFixed(2)}<br>
+            <b>时长放大系数=${timeAmplifier.toFixed(2)}</b><br>
+            原始分=${(raw*100).toFixed(1)} → HEI=${hei}
+        `;
+
+        document.getElementById('resultCard').classList.add('show');
+    }
+</script>
+</body>
+</html>
